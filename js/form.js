@@ -5,8 +5,8 @@ if (!Auth.requireAuth()) throw new Error('no auth');
 
 // ค่าสำรอง — ใช้เมื่อดึงจาก server ไม่ได้ (แท็บ/ตัวเลือกจะไม่หาย)
 const DEFAULT_META = {
-  stores: ['FO', 'FA', 'FF', 'GB'],
-  channels: ['Facebook', 'Line', 'Shopee', 'Lazada', 'TikTok', 'Walk-in', 'Website', 'อื่นๆ'],
+  stores: ['FO', 'FA', 'FF', 'GB', 'CM'],
+  channels: ['Facebook', 'IG', 'Line', 'Shopee', 'Lazada', 'TikTok', 'Walk-in', 'Website', 'อื่นๆ'],
   types: [
     { key: 'tax', label: 'ออกใบกำกับภาษี' },
     { key: 'sale', label: 'ออเดอร์ขาย' },
@@ -21,12 +21,12 @@ let currentType = 'tax';
 let images = [];           // รูปใหม่ [{ name, dataUrl }]
 let existingImages = [];   // รูปเดิม (URL) ตอนแก้ไข
 let editId = null;         // ถ้าไม่ null = โหมดแก้ไข
-let fpDateNoted, fpPurchase, fpDealerDeadline;  // instance ปฏิทิน
+let fpDateNoted, fpPurchase, fpDealerDeadline, fpDelivery;  // instance ปฏิทิน
 
 document.addEventListener('DOMContentLoaded', init);
 
 // ช่องทางที่ไม่มีเลขคำสั่งซื้อจริง → รันเลขให้อัตโนมัติ (เฉพาะออเดอร์ขาย)
-const AUTO_ORDERNO_CHANNELS = ['Facebook', 'Line', 'Walk-in', 'Website', 'อื่นๆ'];
+const AUTO_ORDERNO_CHANNELS = ['Facebook', 'IG', 'Line', 'Walk-in', 'Website', 'อื่นๆ'];   // IG ทักแชทขาย ไม่มีเลขจากแพลตฟอร์ม → รันให้เหมือน Facebook/Line
 function isAutoOrderChannel(ch) { return AUTO_ORDERNO_CHANNELS.includes(ch); }
 let orderNoAuto = false;   // เลขในช่องตอนนี้เป็นเลขที่รันอัตโนมัติหรือไม่
 
@@ -90,6 +90,8 @@ async function init() {
 
   fpDateNoted = flatpickr('#date_noted', Object.assign(editId ? {} : { defaultDate: 'today' }, fpOpts));
   fpPurchase = flatpickr('#purchase_date', Object.assign({}, fpOpts, { onChange: () => updateOrderNoLock() }));   // เปลี่ยนวันสั่งซื้อ → อัปเดตเลขคำสั่งซื้อ
+  fpDelivery = flatpickr('#delivery_date', fpOpts);   // วันที่จัดส่ง (โอนจอง)
+  document.getElementById('is_reserved').addEventListener('change', toggleReserveBox);
 
   renderTabs();
   renderTypeSection();
@@ -202,6 +204,27 @@ function applyTypeFieldVisibility() {
   if (chOther && isDealer) chOther.style.display = 'none';
   const lbl = document.getElementById('orderno-label');
   if (lbl) lbl.textContent = isDealer ? 'เลขที่ใบเบิก (ระบบรันให้)' : 'หมายเลขคำสั่งซื้อ';
+
+  // โอนจอง = ใช้เฉพาะออเดอร์ขาย · ประเภทอื่นซ่อน + "ล้างค่าทิ้ง" กันข้อมูลค้างติดไปกับโน๊ตตอนสลับแท็บ
+  const rg = document.getElementById('reserve-group');
+  const isSale = currentType === 'sale';
+  if (rg) rg.style.display = isSale ? '' : 'none';
+  if (!isSale) {
+    const cb = document.getElementById('is_reserved');
+    if (cb) cb.checked = false;
+    if (fpDelivery) fpDelivery.clear();
+  }
+  toggleReserveBox();
+}
+
+// ติ๊กโอนจอง → เด้งช่องวันที่จัดส่ง · ไม่ติ๊ก (หรือไม่ใช่ออเดอร์ขาย) → ซ่อนและล้างวันทิ้ง
+function toggleReserveBox() {
+  const cb = document.getElementById('is_reserved');
+  const box = document.getElementById('delivery-group');
+  if (!cb || !box) return;
+  const on = cb.checked && currentType === 'sale';
+  box.style.display = on ? '' : 'none';
+  if (!on && fpDelivery) fpDelivery.clear();
 }
 
 function fillDealerSelect() {
@@ -878,6 +901,16 @@ async function submitNote(e) {
   }
   if (!payload.purchase_date) return toast('กรุณาเลือกวันที่สั่งซื้อ', 'warning');
 
+  // โอนจอง (ออเดอร์ขาย) — ติ๊กแล้วต้องมีวันที่จัดส่ง
+  if (currentType === 'sale' && document.getElementById('is_reserved').checked) {
+    payload.is_reserved = true;
+    payload.delivery_date = document.getElementById('delivery_date').value;
+    if (!payload.delivery_date) return toast('กรุณาเลือกวันที่จัดส่ง (โอนจอง)', 'warning');
+  } else {
+    payload.is_reserved = false;
+    payload.delivery_date = '';
+  }
+
   if (currentType === 'dealer') {
     const pick = document.getElementById('dl_customer').value;
     payload.cust_name = (pick === '__other') ? val('dl_customer_other') : pick;
@@ -1061,6 +1094,11 @@ async function loadForEdit(id) {
   // ข้อมูลทั่วไป
   if (note.date_noted) fpDateNoted.setDate(note.date_noted, true);
   if (note.purchase_date) fpPurchase.setDate(note.purchase_date, true);
+  // โอนจอง (ค่าจากชีตเป็น true / 'TRUE' / 'true')
+  const resv = (note.is_reserved === true || note.is_reserved === 'TRUE' || note.is_reserved === 'true');
+  document.getElementById('is_reserved').checked = resv;
+  toggleReserveBox();
+  if (resv && note.delivery_date) fpDelivery.setDate(note.delivery_date, true);
   document.getElementById('order_no').value = note.order_no || '';
   document.getElementById('remark').value = note.remark || '';
   document.getElementById('store').value = note.store || '';

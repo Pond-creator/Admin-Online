@@ -6,7 +6,7 @@ if (!Auth.requireAuth()) throw new Error('no auth');
 const TYPE_LABELS = { sale: 'ออเดอร์ขาย', exchange: 'เปลี่ยนสินค้า', cancel: 'ยกเลิก', tax: 'ออกใบกำกับ', dealer: 'เบิกสินค้า' };
 const TYPE_BADGE  = { sale: 'success', exchange: 'info', cancel: 'danger', tax: 'primary', dealer: 'warning' };
 const DEFAULT_META = {
-  stores: ['FO', 'FA', 'FF', 'GB'],
+  stores: ['FO', 'FA', 'FF', 'GB', 'CM'],
   channels: ['Facebook', 'Line', 'Shopee', 'Lazada', 'TikTok', 'Walk-in', 'Website', 'อื่นๆ'],
   types: [
     { key: 'tax', label: 'ออกใบกำกับภาษี' }, { key: 'sale', label: 'ออเดอร์ขาย' },
@@ -287,6 +287,8 @@ function noteBodyHtml(data) {
       <div class="k">ช่องทางขาย</div><div>${escapeHtml(note.channel)}</div>`}
       <div class="k">${note.type === 'dealer' ? 'เลขที่ใบเบิก' : 'เลขคำสั่งซื้อ'}</div><div>${escapeHtml(note.order_no || '-')}</div>
       <div class="k">วันที่สั่งซื้อ</div><div>${fmtDate(note.purchase_date)}</div>
+      ${(note.is_reserved === true || note.is_reserved === 'TRUE' || note.is_reserved === 'true')
+        ? `<div class="k">📦 โอนจอง</div><div style="font-weight:700;color:var(--warning)">จัดส่ง ${note.delivery_date ? fmtDate(note.delivery_date) : '-'}</div>` : ''}
       ${note.type === 'dealer' ? `<div class="k">กำหนดส่งของ</div><div style="font-weight:700">${fmtDate(note.deadline)}</div>` : ''}
       ${(() => {
         const edl = effectiveDeadline(note);

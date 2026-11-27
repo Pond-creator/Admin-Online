@@ -61,6 +61,17 @@
           <label class="form-label">วันที่สั่งซื้อ <span style="color:var(--danger)">*</span></label>
           <input type="text" id="purchase_date" class="form-control" placeholder="วว/ดด/ปปปป">
         </div>
+        <!-- โอนจอง (เฉพาะออเดอร์ขาย) — ติ๊กแล้วเด้งช่อง "วันที่จัดส่ง" ออกมา · ซ่อน/ล้างค่าโดย applyTypeFieldVisibility() -->
+        <div class="form-group" id="reserve-group">
+          <label class="form-label">โอนจอง</label>
+          <label style="display:flex;align-items:center;gap:8px;height:42px;cursor:pointer">
+            <input type="checkbox" id="is_reserved"> <span>📦 ลูกค้าโอนจองไว้ (ส่งของภายหลัง)</span>
+          </label>
+        </div>
+        <div class="form-group" id="delivery-group" style="display:none">
+          <label class="form-label">วันที่จัดส่ง <span style="color:var(--danger)">*</span></label>
+          <input type="text" id="delivery_date" class="form-control" placeholder="วว/ดด/ปปปป">
+        </div>
       </div>
     </div>
 
