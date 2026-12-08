@@ -407,13 +407,14 @@ function tplSale() {
       <div class="total-row"><span>รวมราคาสินค้า (ก่อนหักส่วนลด)</span><span id="t-gross">0.00</span></div>
       <div class="total-row"><span>รวมส่วนลดรายการ</span><span id="t-discount" style="color:var(--danger)">0.00</span></div>
       <div class="total-row" style="align-items:center">
-        <span>ส่วนลดอื่นๆ <span id="t-billdisc" style="color:var(--danger);font-size:13px"></span></span>
-        <span style="display:flex;gap:6px">
-          <input type="number" id="bill_discount" class="form-control" value="0" min="0" step="0.01" style="max-width:110px;text-align:right">
-          <select id="bill_discount_type" class="form-control" style="max-width:78px" title="เลือกหน่วยส่วนลด">
+        <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">
+          ส่วนลดอื่นๆ
+          <select id="bill_discount_type" class="form-control" style="max-width:82px;padding:5px 8px" title="เลือกหน่วยส่วนลด: บาท หรือ %">
             <option value="baht">บาท</option><option value="pct">%</option>
           </select>
+          <span id="t-billdisc" style="color:var(--danger);font-size:13px;white-space:nowrap"></span>
         </span>
+        <input type="number" id="bill_discount" class="form-control" value="0" min="0" step="0.01" style="max-width:140px;text-align:right">
       </div>
       <div class="total-row"><span>รวมหลังหักส่วนลด</span><span id="t-subtotal">0.00</span></div>
       <div class="total-row" style="align-items:center">
