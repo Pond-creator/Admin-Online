@@ -460,6 +460,21 @@ select.form-control {
   padding-right: 32px;
 }
 
+/* ตัวเลือกหน่วย (บาท/%) ในกล่องสรุปยอด — ให้ดูเป็น "ช้อยให้กด" ชัดเจน ไม่ใช่กล่องเปล่า
+   ⚠️ ห้ามใส่ padding ทับแบบ inline — จะไปบังลูกศรที่วาดด้วย background-image ของ select.form-control */
+.unit-select.form-control {
+  width: auto;
+  padding: 4px 26px 4px 10px;
+  background-color: rgba(124,92,255,0.10);
+  background-position: right 7px center;
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.unit-select.form-control:hover { background-color: rgba(124,92,255,0.20); }
+
 .form-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

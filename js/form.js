@@ -409,7 +409,7 @@ function tplSale() {
       <div class="total-row" style="align-items:center">
         <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">
           ส่วนลดอื่นๆ
-          <select id="bill_discount_type" class="form-control" style="max-width:82px;padding:5px 8px" title="เลือกหน่วยส่วนลด: บาท หรือ %">
+          <select id="bill_discount_type" class="form-control unit-select" title="เลือกหน่วยส่วนลด: บาท หรือ %">
             <option value="baht">บาท</option><option value="pct">%</option>
           </select>
           <span id="t-billdisc" style="color:var(--danger);font-size:13px;white-space:nowrap"></span>

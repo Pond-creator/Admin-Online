@@ -78,18 +78,29 @@ const REPORT = {
       const store = document.getElementById('rp-store').value || 'ทั้งหมด';
       const from = document.getElementById('rp-from').value, to = document.getElementById('rp-to').value;
       lines.push(esc(`รายงานคำสั่งซื้อของแบรนด์ ${store} · ดึงตามวันที่สั่งซื้อ ตั้งแต่ ${from ? fmtDate(from) : '-'} ถึง ${to ? fmtDate(to) : '-'}`));
-      lines.push(['รหัสออเดอร์', 'วันที่สั่งซื้อ', 'ช่องทางขาย', 'รหัสสินค้า', 'รายละเอียดการสั่งซื้อ', 'จำนวน', 'ราคาเต็ม', 'ส่วนลด', 'ค่าจัดส่ง', 'ยอดชำระ', 'ชื่อ', 'เบอร์โทร', 'ที่อยู่'].map(esc).join(','));
+      lines.push(['รหัสออเดอร์', 'วันที่สั่งซื้อ', 'ช่องทางขาย', 'รหัสสินค้า', 'รายละเอียดการสั่งซื้อ', 'จำนวน', 'ราคาเต็ม', 'ส่วนลด', 'ส่วนลดอื่นๆ', 'ค่าจัดส่ง', 'ยอดชำระ', 'ชื่อ', 'เบอร์โทร', 'ที่อยู่'].map(esc).join(','));
       rows.forEach(n => {
         const items = (n.sale_items || []).filter(it => !isGift(it));
         if (!items.length) return;
         const ship = +n.shipping_fee || 0;
         const per = Math.floor((ship / items.length) * 100) / 100;   // เฉลี่ยต่อชิ้น (ปัดลง)
+        // ส่วนลดอื่นๆ (ท้ายบิล) เป็นของ "ทั้งใบ" — เกลี่ยลงแต่ละชิ้นตามสัดส่วนยอดของชิ้นนั้น
+        // เศษทศนิยมยกไปใส่ชิ้นสุดท้าย → ผลรวมคอลัมน์ "ยอดชำระ" เท่ากับยอดจริงของใบนั้นเป๊ะ
+        const bill = +n.bill_discount || 0;
+        const lineBase = it => Math.max(0, (+it.qty || 0) * (+it.price || 0) - (+it.discount || 0));
+        const baseSum = items.reduce((s, it) => s + lineBase(it), 0);
+        let billUsed = 0;
         items.forEach((it, idx) => {
           const qty = +it.qty || 0, price = +it.price || 0, disc = +it.discount || 0;
           const shipShare = (idx === items.length - 1) ? +(ship - per * (items.length - 1)).toFixed(2) : per;
-          const pay = +(Math.max(0, qty * price - disc) + shipShare).toFixed(2);
+          const base = lineBase(it);
+          const billShare = (idx === items.length - 1)
+            ? +(bill - billUsed).toFixed(2)
+            : (baseSum > 0 ? Math.floor(bill * base / baseSum * 100) / 100 : 0);
+          billUsed = +(billUsed + billShare).toFixed(2);
+          const pay = +(base - billShare + shipShare).toFixed(2);
           const detail = (it.name || '') + (it.color ? ' : ' + it.color : '');
-          lines.push([n.order_no, fmtDate(reportDate(n)), n.channel, it.code, detail, qty, price, disc, shipShare, pay, n.cust_name, n.cust_phone, n.cust_address].map(esc).join(','));
+          lines.push([n.order_no, fmtDate(reportDate(n)), n.channel, it.code, detail, qty, price, disc, billShare, shipShare, pay, n.cust_name, n.cust_phone, n.cust_address].map(esc).join(','));
         });
       });
     } else if (REPORT_TYPE === 'cancel') {
