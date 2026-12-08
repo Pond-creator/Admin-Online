@@ -149,6 +149,8 @@ function renderTypeSection() {
     document.getElementById('add-sale').addEventListener('click', () => addSaleItem());
     document.getElementById('add-gift').addEventListener('click', () => addGiftItem());
     document.getElementById('shipping_fee').addEventListener('input', recalcSale);
+    document.getElementById('bill_discount').addEventListener('input', recalcSale);          // ส่วนลดท้ายบิล (กรอกเอง)
+    document.getElementById('bill_discount_type').addEventListener('change', recalcSale);    // สลับหน่วย บาท/%
     // ต้องการใบกำกับภาษี → โผล่ฟิลด์ + bind
     document.getElementById('want-tax').addEventListener('change', e => {
       const box = document.getElementById('sale-tax-box');
@@ -403,7 +405,16 @@ function tplSale() {
     </div>
     <div class="total-box" style="margin-top:16px">
       <div class="total-row"><span>รวมราคาสินค้า (ก่อนหักส่วนลด)</span><span id="t-gross">0.00</span></div>
-      <div class="total-row"><span>รวมส่วนลด</span><span id="t-discount" style="color:var(--danger)">0.00</span></div>
+      <div class="total-row"><span>รวมส่วนลดรายการ</span><span id="t-discount" style="color:var(--danger)">0.00</span></div>
+      <div class="total-row" style="align-items:center">
+        <span>ส่วนลดอื่นๆ <span id="t-billdisc" style="color:var(--danger);font-size:13px"></span></span>
+        <span style="display:flex;gap:6px">
+          <select id="bill_discount_type" class="form-control" style="max-width:78px" title="เลือกหน่วยส่วนลด">
+            <option value="baht">บาท</option><option value="pct">%</option>
+          </select>
+          <input type="number" id="bill_discount" class="form-control" value="0" min="0" step="0.01" style="max-width:110px;text-align:right">
+        </span>
+      </div>
       <div class="total-row"><span>รวมหลังหักส่วนลด</span><span id="t-subtotal">0.00</span></div>
       <div class="total-row" style="align-items:center">
         <span>ค่าจัดส่ง</span>
@@ -516,6 +527,15 @@ function renumberGift() {
     c.querySelector('.item-no').textContent = '🎁 ของแถม ' + (i + 1));
 }
 
+// ส่วนลดอื่นๆ เป็นบาท — รับยอดฐาน (ยอดหลังหักส่วนลดรายการ) แล้วคืนค่าเป็นบาท
+function calcBillDiscount(base) {
+  const el = document.getElementById('bill_discount');
+  if (!el) return 0;
+  const v = +el.value || 0;
+  if (document.getElementById('bill_discount_type').value !== 'pct') return v;
+  return +(Math.max(0, base) * Math.min(v, 100) / 100).toFixed(2);
+}
+
 function recalcSale() {
   let gross = 0, discountTotal = 0;
   document.querySelectorAll('#sale-items [data-sale-item]').forEach(c => {
@@ -538,7 +558,14 @@ function recalcSale() {
     const pv = c.querySelector('[data-giftval]');
     if (pv) pv.innerHTML = `🎁 มูลค่าของแถม: <b>${fmtMoney(val)}</b> บาท (คิดเป็นส่วนลด)`;
   });
-  const subtotal = Math.max(0, gross - discountTotal);
+  // ส่วนลดอื่นๆ = ส่วนลดท้ายบิลที่แอดมินกรอกเอง (แยกจากส่วนลดรายชิ้น เพื่อให้ดูย้อนหลังรู้ว่าลดตรงไหน)
+  // เลือกหน่วยได้: บาท หรือ % (คิดจาก "ยอดหลังหักส่วนลดรายการ")
+  const afterItem = Math.max(0, gross - discountTotal);
+  const billDisc = calcBillDiscount(afterItem);
+  const hint = document.getElementById('t-billdisc');
+  if (hint) hint.textContent = (document.getElementById('bill_discount_type').value === 'pct' && billDisc > 0)
+    ? '(= -' + fmtMoney(billDisc) + ' บาท)' : '';
+  const subtotal = Math.max(0, afterItem - billDisc);
   const ship = +document.getElementById('shipping_fee').value || 0;
   document.getElementById('t-gross').textContent = fmtMoney(gross);
   document.getElementById('t-discount').textContent = '-' + fmtMoney(discountTotal);
@@ -976,8 +1003,15 @@ async function submitNote(e) {
     const ship = +document.getElementById('shipping_fee').value || 0;
     payload.items = items;
     payload.shipping_fee = ship;
-    payload.discount_total = regDisc + giftVal;       // รวมส่วนลด = ส่วนลดสินค้า + มูลค่าของแถม
-    payload.grand_total = regAfterDisc + ship;        // ยอดชำระ = สินค้าหลังลด + ค่าส่ง (ของแถมฟรี)
+    const billPct = (document.getElementById('bill_discount_type').value === 'pct')
+      ? (+document.getElementById('bill_discount').value || 0) : 0;
+    if (billPct > 100) return toast('ส่วนลดอื่นๆ เป็น % ต้องไม่เกิน 100', 'warning');
+    const billDisc = calcBillDiscount(regAfterDisc);
+    if (billDisc > regAfterDisc) return toast('ส่วนลดอื่นๆ มากกว่ายอดสินค้าหลังหักส่วนลด', 'warning');
+    payload.bill_discount     = billDisc;   // เก็บเป็น "บาท" เสมอ (รายงาน/ยอดรวมใช้ตัวนี้)
+    payload.bill_discount_pct = billPct;    // เก็บ % ไว้ด้วย เพื่อให้เปิดแก้ไขแล้วกลับมาเป็น % เหมือนเดิม
+    payload.discount_total = regDisc + giftVal + billDisc;   // รวมส่วนลดทั้งหมด = ส่วนลดรายชิ้น + มูลค่าของแถม + ส่วนลดอื่นๆ
+    payload.grand_total = Math.max(0, regAfterDisc - billDisc) + ship;   // ยอดชำระ = สินค้าหลังลด - ส่วนลดอื่นๆ + ค่าส่ง (ของแถมฟรี)
     // ลูกค้าต้องการใบกำกับ → เก็บข้อมูลใบกำกับไปด้วย
     if (document.getElementById('want-tax').checked) {
       payload.tax = gatherTax();
@@ -1165,6 +1199,9 @@ async function loadForEdit(id) {
     });
     if (!box.querySelector('[data-sale-item]')) addSaleItem();
     document.getElementById('shipping_fee').value = note.shipping_fee || 0;
+    const bPct = +note.bill_discount_pct || 0;   // เคยกรอกเป็น % → กลับมาเป็น % เหมือนเดิม
+    document.getElementById('bill_discount_type').value = bPct > 0 ? 'pct' : 'baht';
+    document.getElementById('bill_discount').value = bPct > 0 ? bPct : (+note.bill_discount || 0);
     recalcSale();
     // ถ้าออเดอร์นี้มีข้อมูลใบกำกับ → ติ๊ก + เติมข้อมูล
     if (tax && (tax.tax_id || tax.name)) {

@@ -357,10 +357,12 @@ function noteBodyHtml(data) {
     const isGift = i => (i.is_gift === true || i.is_gift === 'TRUE' || i.is_gift === 'true');
     const gross = sale_items.reduce((s, i) => s + (+i.qty || 0) * (+i.price || 0), 0);
     const disc = sale_items.reduce((s, i) => s + (isGift(i) ? (+i.qty || 0) * (+i.price || 0) : (+i.discount || 0)), 0);
+    const billDisc = +note.bill_discount || 0;   // ส่วนลดท้ายบิล (โน๊ตเก่าไม่มี = 0 → ไม่แสดงแถวนี้)
     body += `<div class="total-box">
         <div class="total-row"><span>รวมราคาสินค้า (ก่อนหักส่วนลด)</span><span>${fmtMoney(gross)}</span></div>
-        <div class="total-row"><span>รวมส่วนลด</span><span style="color:var(--danger)">-${fmtMoney(disc)}</span></div>
-        <div class="total-row"><span>รวมหลังหักส่วนลด</span><span>${fmtMoney(gross - disc)}</span></div>
+        <div class="total-row"><span>${billDisc > 0 ? 'รวมส่วนลดรายการ' : 'รวมส่วนลด'}</span><span style="color:var(--danger)">-${fmtMoney(disc)}</span></div>
+        ${billDisc > 0 ? `<div class="total-row"><span>ส่วนลดอื่นๆ${(+note.bill_discount_pct || 0) > 0 ? ` (${+note.bill_discount_pct}%)` : ''}</span><span style="color:var(--danger)">-${fmtMoney(billDisc)}</span></div>` : ''}
+        <div class="total-row"><span>รวมหลังหักส่วนลด</span><span>${fmtMoney(Math.max(0, gross - disc - billDisc))}</span></div>
         <div class="total-row"><span>ค่าจัดส่ง</span><span>${fmtMoney(note.shipping_fee)}</span></div>
         <div class="total-row grand"><span>ยอดที่ต้องชำระ</span><span>${fmtMoney(note.grand_total)}</span></div>
       </div>`;

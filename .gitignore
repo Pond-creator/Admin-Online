@@ -1,0 +1,16 @@
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+.clasp.json
+.env
+
+# ห้ามขึ้น GitHub (public) — มี salt / spreadsheet IDs / drive ID
+gas/
+.claude/
+
+# สำเนา Code.gs เก่า = มี salt + ID ทั้งหมด
+_backup/
+
+# คู่มือติดตั้ง มี PRODUCT_SS_ID ของจริงอยู่ข้างใน
+README.md
